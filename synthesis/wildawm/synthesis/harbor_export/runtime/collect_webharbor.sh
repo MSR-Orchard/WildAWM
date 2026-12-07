@@ -5,7 +5,7 @@ set -euo pipefail
 TARGET=${1:-/tmp/verify-webharbor}
 mkdir -p "$TARGET"
 
-python3 - "$TARGET" <<'PY'
+python3 -I - "$TARGET" <<'PY'
 import json, shutil, sys
 from pathlib import Path
 

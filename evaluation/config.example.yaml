@@ -151,7 +151,7 @@ benchmarks:
     hf_token: ""
     subset: val33                      # val33 | train | all | sft100 | rl208 | rl100 (any task.toml [metadata] set_<name> flag)
     oracle: false                      # run solution/solve.sh instead of the agent (task check without a model)
-    agent_user: agent                  # unprivileged image user that runs the agent (null: the image user)
+    agent_user: agent                  # unprivileged image user that runs the agent (null: the image USER; root is rejected)
     env: {}                            # values for task.toml ${VAR:-default} env templates; WILDAWM_VISION_* come from `vision`
     opencode: {output_guard: false}
     sandbox: {cpu: null, memory: null}     # null: each task's [environment] cpus / memory_mb

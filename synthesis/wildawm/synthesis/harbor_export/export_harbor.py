@@ -76,6 +76,7 @@ world_blob_sha256 = "{world_blob_sha256}"
 
 [agent]
 timeout_sec = 3600.0
+user = "agent"
 
 [verifier]
 timeout_sec = 900.0
@@ -86,6 +87,8 @@ cpus = 2
 memory_mb = 4096
 storage_mb = 20480
 workdir = "/workspace"
+network_mode = "allowlist"
+allowed_hosts = ["registry.npmjs.org"]
 
 [environment.env]
 FAKETIME = "@{frozen_clock_date} {frozen_clock_time}"
@@ -140,10 +143,14 @@ COPY runtime/agent-config/ /agent-config/
 COPY world.tar.zst /opt/world.tar.zst
 
 {patch_copy}ENV PYTHONPATH=/opt/wildawm-runner/src
+ENV PATH=${{PATH}}:/home/agent/.npm-global/bin
 
 RUN chmod 0755 /opt/wildawm-harbor/*.sh \\
     && chmod -R a+rX /agent-config \\
-    && chown -R agent:agent /workspace
+    && chown -R agent:agent /workspace \\
+    && printf 'prefix=/home/agent/.npm-global\\n' > /home/agent/.npmrc \\
+    && chown agent:agent /home/agent/.npmrc \\
+    && install -d -o agent -g agent /var/lib/opencode
 
 ENTRYPOINT ["/bin/bash", "/opt/wildawm-harbor/entrypoint.sh"]
 """
@@ -156,7 +163,20 @@ COPY runtime/world-patch/ /opt/world-patch/
 TEST_SH = """#!/bin/bash
 # WildAWM verifier: collect WebHarbor DBs, run check_*.py, write the Harbor reward (see verify_wrapper.py).
 set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+cd /tests
+for _ in $(seq 1 50); do
+    pids=$(awk 'FNR == 1 {state = ""} /^State:/ {state = $2} /^Uid:/ && state != "Z" && state != "X" && ($2 != 0 || $3 != 0) {split(FILENAME, p, "/"); print p[3]}' /proc/[0-9]*/status 2>/dev/null)
+    [ -z "$pids" ] && break
+    kill -KILL $pids 2>/dev/null
+    sleep 0.1
+done
+if [ -n "$pids" ]; then
+    echo "non-root processes survived before grading: $pids" >&2
+    exit 1
+fi
 mkdir -p /logs/verifier
+rm -f /logs/verifier/reward.json /logs/verifier/reward.txt
 python3 /tests/verify_wrapper.py \\
     --tests-dir /tests \\
     --workspace /workspace \\

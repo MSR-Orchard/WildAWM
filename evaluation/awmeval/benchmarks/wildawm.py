@@ -167,7 +167,10 @@ class WildAWM(Benchmark):
             if self.options.get("oracle"):
                 result = self.oracle(sb, root, env, workdir, timeout, out)
             else:
-                result = self.agent(sb, root, environment.get("mcp_servers") or [], env, workdir, self.options.get("agent_user") or image.user, timeout, out)
+                user = self.options.get("agent_user") or image.user
+                if not user or str(user).split(":")[0] in ("root", "0"):
+                    raise ValueError("benchmarks.wildawm.agent_user must name an unprivileged image user (e.g. agent); the verifier runs as root in the same sandbox")
+                result = self.agent(sb, root, environment.get("mcp_servers") or [], env, workdir, user, timeout, out)
             result.update(self.verify(sb, root, int((spec.get("verifier") or {}).get("timeout_sec") or 900), env, workdir, out))
         return result
 
